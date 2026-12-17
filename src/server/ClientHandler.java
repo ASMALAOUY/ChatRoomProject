@@ -12,26 +12,22 @@ import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.Period;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/**
- * Un thread par client connecté.
- * Protocole texte (une commande par ligne, champs séparés par '|') :
- *   Client -> Serveur : REGISTER|user|pass  LOGIN|user|pass  ROOMS  CREATE|salon
- *                       JOIN|salon  MSG|texte  LEAVE  LOGOUT
- *   Serveur -> Client : REGISTER_OK|REGISTER_FAIL|raison  LOGIN_OK|user  LOGIN_FAIL|raison
- *                       ROOMS|a,b,c  JOINED|salon  ROOM_FAIL|raison
- *                       MSG|salon|auteur|HH:mm|texte  SYS|salon|texte  USERS|salon|a,b  ERROR|raison
- */
+
 public class ClientHandler implements Runnable {
 
     private static final Pattern USER_NAME = Pattern.compile("[\\p{L}0-9_\\-]{3,20}");
     private static final Pattern ROOM_NAME = Pattern.compile("[\\p{L}0-9_\\-]{2,30}");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final int HISTORY_SIZE = 50;
+    private static final int MIN_AGE = 18;
 
     private final Socket socket;
     private final ClientManager clientManager;
@@ -103,16 +99,31 @@ public class ClientHandler implements Runnable {
 
     // ---------- Authentification ----------
     private void register(String arg) {
-        String[] c = arg.split("\\|", 2);
-        if (c.length < 2) { send("REGISTER_FAIL|Données invalides"); return; }
-        String user = c[0].trim(), pass = c[1];
+        // Format : utilisateur|AAAA-MM-JJ|motdepasse
+        String[] c = arg.split("\\|", 3);
+        if (c.length < 3) { send("REGISTER_FAIL|Données invalides"); return; }
+        String user = c[0].trim(), pass = c[2];
+
+        LocalDate birth;
+        try {
+            birth = LocalDate.parse(c[1]);
+        } catch (DateTimeParseException e) {
+            send("REGISTER_FAIL|Date de naissance invalide");
+            return;
+        }
+        int age = Period.between(birth, LocalDate.now()).getYears();
+
         if (!USER_NAME.matcher(user).matches()) {
             send("REGISTER_FAIL|Nom invalide (3-20 caractères : lettres, chiffres, _ ou -)");
+        } else if (birth.isAfter(LocalDate.now()) || age > 120) {
+            send("REGISTER_FAIL|Date de naissance invalide");
+        } else if (age < MIN_AGE) {
+            send("REGISTER_FAIL|Inscription réservée aux personnes de " + MIN_AGE + " ans ou plus");
         } else if (pass.length() < 4) {
             send("REGISTER_FAIL|Mot de passe trop court (4 caractères minimum)");
         } else if (userDAO.exists(user)) {
             send("REGISTER_FAIL|Ce nom d'utilisateur existe déjà");
-        } else if (userDAO.register(user, pass)) {
+        } else if (userDAO.register(user, pass, birth)) {
             send("REGISTER_OK|" + user);
         } else {
             send("REGISTER_FAIL|Erreur serveur");

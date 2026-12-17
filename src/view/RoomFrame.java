@@ -45,7 +45,7 @@ public class RoomFrame extends JFrame {
         roomList.setFixedCellHeight(60);
         roomList.setCellRenderer(new RoomRenderer());
         JScrollPane scroll = new JScrollPane(roomList);
-        scroll.setBorder(null);
+        Theme.styleScroll(scroll);
         scroll.getViewport().setBackground(Theme.BG);
         JPanel center = new JPanel(new BorderLayout());
         center.setBackground(Theme.BG);
@@ -161,7 +161,7 @@ public class RoomFrame extends JFrame {
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
 
-            g2.setColor(selected ? Theme.PRIMARY_LIGHT : Color.WHITE);
+            g2.setColor(selected ? Theme.PRIMARY_LIGHT : Theme.CARD);
             g2.fillRoundRect(0, 3, w - 1, h - 7, 14, 14);
             g2.setColor(selected ? Theme.PRIMARY : Theme.BORDER);
             g2.drawRoundRect(0, 3, w - 1, h - 7, 14, 14);

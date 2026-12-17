@@ -10,6 +10,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.HexFormat;
 
 public class UserDAO {
@@ -28,12 +29,13 @@ public class UserDAO {
         }
     }
 
-    public boolean register(String username, String password) {
-        String sql = "INSERT INTO users(username, password_hash) VALUES(?, ?)";
+    public boolean register(String username, String password, LocalDate birthDate) {
+        String sql = "INSERT INTO users(username, password_hash, birth_date) VALUES(?, ?, ?)";
         try (Connection c = DatabaseConnection.getConnection();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, username);
             ps.setString(2, hash(password));
+            ps.setDate(3, java.sql.Date.valueOf(birthDate));
             ps.executeUpdate();
             return true;
         } catch (SQLException e) {
@@ -42,7 +44,7 @@ public class UserDAO {
         }
     }
 
-    /** Retourne l'utilisateur si les identifiants sont corrects, sinon null. */
+    /** @return l'utilisateur si les identifiants sont corrects, sinon null. */
     public User authenticate(String username, String password) {
         String sql = "SELECT id, username FROM users WHERE username = ? AND password_hash = ?";
         try (Connection c = DatabaseConnection.getConnection();

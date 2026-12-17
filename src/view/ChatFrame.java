@@ -43,7 +43,7 @@ public class ChatFrame extends JFrame {
 
         // ----- messages -----
         JScrollPane chatScroll = new JScrollPane(chatView);
-        chatScroll.setBorder(null);
+        Theme.styleScroll(chatScroll);
         chatScroll.getViewport().setBackground(Theme.BG);
         chatScroll.getVerticalScrollBar().setUnitIncrement(24);
 
@@ -51,15 +51,17 @@ public class ChatFrame extends JFrame {
         JList<String> usersList = new JList<>(usersModel);
         usersList.setFixedCellHeight(36);
         usersList.setFocusable(false);
+        usersList.setBackground(Theme.CARD);
         usersList.setCellRenderer(new UserRenderer(client.getUsername()));
         JLabel usersTitle = new JLabel("EN LIGNE");
         usersTitle.setFont(Theme.font(Font.BOLD, 11));
         usersTitle.setForeground(Theme.MUTED);
         usersTitle.setBorder(BorderFactory.createEmptyBorder(16, 18, 8, 18));
         JScrollPane usersScroll = new JScrollPane(usersList);
-        usersScroll.setBorder(null);
+        Theme.styleScroll(usersScroll);
+        usersScroll.getViewport().setBackground(Theme.CARD);
         JPanel side = new JPanel(new BorderLayout());
-        side.setBackground(Color.WHITE);
+        side.setBackground(Theme.CARD);
         side.setPreferredSize(new Dimension(200, 0));
         side.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.BORDER));
         side.add(usersTitle, BorderLayout.NORTH);
@@ -68,7 +70,7 @@ public class ChatFrame extends JFrame {
         // ----- zone de saisie -----
         RoundedButton sendBtn = new RoundedButton("Envoyer", RoundedButton.Style.PRIMARY);
         JPanel inputBar = new JPanel(new BorderLayout(10, 0));
-        inputBar.setBackground(Color.WHITE);
+        inputBar.setBackground(Theme.CARD);
         inputBar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, Theme.BORDER),
                 BorderFactory.createEmptyBorder(12, 16, 12, 16)));

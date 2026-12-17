@@ -171,7 +171,7 @@ public class ChatView extends JComponent implements Scrollable {
 
             if (e.kind == Kind.SYSTEM) {
                 int x = (getWidth() - e.bubbleW) / 2;
-                g2.setColor(new Color(0xE5E7EB));
+                g2.setColor(Theme.SURFACE);
                 g2.fill(new RoundRectangle2D.Float(x, e.y, e.bubbleW, e.bubbleH, 16, 16));
                 g2.setFont(smallFont);
                 g2.setColor(Theme.MUTED);
@@ -191,7 +191,7 @@ public class ChatView extends JComponent implements Scrollable {
                 g2.setColor(Theme.PRIMARY);
                 g2.fill(shape);
             } else {
-                g2.setColor(Color.WHITE);
+                g2.setColor(Theme.SURFACE);
                 g2.fill(shape);
                 g2.setColor(Theme.BORDER);
                 g2.draw(new RoundRectangle2D.Float(x, e.y, e.bubbleW - 1, e.bubbleH - 1, 18, 18));
@@ -200,7 +200,7 @@ public class ChatView extends JComponent implements Scrollable {
             int ty = e.y + PAD_Y;
             if (!mine) {
                 g2.setFont(nameFont);
-                g2.setColor(Theme.PRIMARY);
+                g2.setColor(Theme.PRIMARY_SOFT);
                 g2.drawString(e.sender, x + PAD_X, ty + name.getAscent());
                 ty += name.getHeight() + 2;
             }

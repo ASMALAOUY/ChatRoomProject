@@ -32,8 +32,8 @@ public class RoundedButton extends JButton {
         boolean hover = getModel().isRollover() || getModel().isPressed();
         Color bg, fg, border = null;
         if (!isEnabled()) {
-            bg = new Color(0xE5E7EB);
-            fg = new Color(0x9CA3AF);
+            bg = new Color(0x2A2A32);
+            fg = new Color(0x6B6B76);
         } else if (style == Style.PRIMARY) {
             bg = hover ? Theme.PRIMARY_DARK : Theme.PRIMARY;
             fg = Color.WHITE;
@@ -41,8 +41,8 @@ public class RoundedButton extends JButton {
             bg = hover ? Theme.DANGER_DARK : Theme.DANGER;
             fg = Color.WHITE;
         } else if (style == Style.SECONDARY) {
-            bg = hover ? Theme.PRIMARY_LIGHT : Color.WHITE;
-            fg = Theme.PRIMARY;
+            bg = hover ? Theme.PRIMARY_LIGHT : Theme.CARD;
+            fg = Theme.PRIMARY_SOFT;
             border = Theme.PRIMARY;
         } else { // GHOST : pour les fonds colorés
             bg = new Color(255, 255, 255, hover ? 80 : 40);
