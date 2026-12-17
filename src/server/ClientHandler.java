@@ -20,7 +20,16 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.regex.Pattern;
 
-
+/**
+ * Un thread par client connecté.
+ * Protocole texte (une commande par ligne, champs séparés par '|') :
+ *   Client -> Serveur : REGISTER|user|AAAA-MM-JJ|pass  LOGIN|user|pass  ROOMS  CREATE|salon
+ *                       JOIN|salon  MSG|texte  PM|destinataire|texte  LEAVE  LOGOUT
+ *   Serveur -> Client : REGISTER_OK|REGISTER_FAIL|raison  LOGIN_OK|user  LOGIN_FAIL|raison
+ *                       ROOMS|a,b,c  JOINED|salon  ROOM_FAIL|raison
+ *                       MSG|salon|auteur|HH:mm|texte  PMSG|de|a|HH:mm|texte
+ *                       SYS|salon|texte  USERS|salon|a,b  ERROR|raison
+ */
 public class ClientHandler implements Runnable {
 
     private static final Pattern USER_NAME = Pattern.compile("[\\p{L}0-9_\\-]{3,20}");
@@ -47,6 +56,8 @@ public class ClientHandler implements Runnable {
     }
 
     public String getUsername() { return username; }
+
+    public String getCurrentRoom() { return currentRoom; }
 
     /** Envoi thread-safe (plusieurs threads peuvent écrire vers ce client). */
     public synchronized void send(String message) {
@@ -91,6 +102,7 @@ public class ClientHandler implements Runnable {
             case "CREATE" -> createRoom(arg.trim());
             case "JOIN" -> joinRoom(arg.trim());
             case "MSG" -> chat(arg);
+            case "PM" -> privateMessage(arg);
             case "LEAVE" -> leaveRoom();
             case "LOGOUT" -> closeSocket();
             default -> send("ERROR|Commande inconnue : " + cmd);
@@ -191,6 +203,31 @@ public class ClientHandler implements Runnable {
 
         messageDAO.save(new Message(username, room, text, null));
         roomManager.broadcast(room, "MSG|" + room + "|" + username + "|" + LocalTime.now().format(TIME) + "|" + text);
+    }
+
+    /** Message privé : PM|destinataire|texte  ->  PMSG|expediteur|destinataire|HH:mm|texte (aux deux). */
+    private void privateMessage(String arg) {
+        if (currentRoom == null) { send("ERROR|Rejoignez d'abord un salon"); return; }
+        String[] c = arg.split("\\|", 2);
+        if (c.length < 2 || c[0].isBlank() || c[1].isBlank()) {
+            send("ERROR|Usage : /pm nom_utilisateur message");
+            return;
+        }
+        String targetName = c[0].trim();
+        String text = c[1].strip();
+        if (text.length() > 500) text = text.substring(0, 500);
+
+        ClientHandler target = clientManager.find(targetName);
+        if (target == this) {
+            send("ERROR|Vous ne pouvez pas vous écrire à vous-même");
+        } else if (target == null || target.getCurrentRoom() == null) {
+            send("ERROR|" + targetName + " n'est pas disponible (hors ligne ou dans aucun salon)");
+        } else {
+            String line = "PMSG|" + username + "|" + target.getUsername() + "|"
+                        + LocalTime.now().format(TIME) + "|" + text;
+            target.send(line);
+            send(line);
+        }
     }
 
     // ---------- Fermeture ----------

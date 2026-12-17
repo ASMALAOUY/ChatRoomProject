@@ -3,6 +3,7 @@ package server;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** Liste des utilisateurs connectés (thread-safe). */
 public class ClientManager {
     private final Map<String, ClientHandler> clients = new ConcurrentHashMap<>();
 
@@ -13,6 +14,14 @@ public class ClientManager {
 
     public void remove(String username, ClientHandler handler) {
         clients.remove(username, handler);
+    }
+
+    /** Cherche un utilisateur connecté (sans tenir compte des majuscules), ou null. */
+    public ClientHandler find(String username) {
+        for (Map.Entry<String, ClientHandler> e : clients.entrySet()) {
+            if (e.getKey().equalsIgnoreCase(username)) return e.getValue();
+        }
+        return null;
     }
 
     public void broadcastAll(String message) {

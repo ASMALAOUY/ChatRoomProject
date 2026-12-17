@@ -4,6 +4,8 @@ import client.ChatClient;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
@@ -15,7 +17,7 @@ public class ChatFrame extends JFrame {
     private final ChatView chatView = new ChatView();
     private final DefaultListModel<String> usersModel = new DefaultListModel<>();
     private final JLabel subtitle = new JLabel("0 en ligne");
-    private final RoundedTextField inputField = new RoundedTextField("Écrivez un message...");
+    private final RoundedTextField inputField = new RoundedTextField("Message...  (double-clic sur un nom = message privé)");
 
     public ChatFrame(ChatClient client, String room) {
         super("Chat Room - #" + room);
@@ -53,6 +55,19 @@ public class ChatFrame extends JFrame {
         usersList.setFocusable(false);
         usersList.setBackground(Theme.CARD);
         usersList.setCellRenderer(new UserRenderer(client.getUsername()));
+        usersList.setToolTipText("Double-clic pour écrire en privé");
+        usersList.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() != 2) return;
+                int idx = usersList.locationToIndex(e.getPoint());
+                if (idx < 0) return;
+                String u = usersModel.get(idx);
+                if (u.equals(client.getUsername())) return;
+                inputField.setText("/pm " + u + " ");
+                inputField.requestFocusInWindow();
+                inputField.setCaretPosition(inputField.getText().length());
+            }
+        });
         JLabel usersTitle = new JLabel("EN LIGNE");
         usersTitle.setFont(Theme.font(Font.BOLD, 11));
         usersTitle.setForeground(Theme.MUTED);
@@ -98,10 +113,27 @@ public class ChatFrame extends JFrame {
         SwingUtilities.invokeLater(inputField::requestFocusInWindow);
     }
 
+    private static boolean isPmCommand(String lower) {
+        return lower.equals("/pm") || lower.startsWith("/pm ") || lower.equals("/w") || lower.startsWith("/w ");
+    }
+
     private void sendMessage() {
         String text = inputField.getText().trim();
         if (text.isEmpty()) return;
-        client.send("MSG|" + text);
+
+        if (isPmCommand(text.toLowerCase())) {
+            // /pm nom message
+            int firstSpace = text.indexOf(' ');
+            String rest = firstSpace < 0 ? "" : text.substring(firstSpace + 1).trim();
+            int sp = rest.indexOf(' ');
+            if (sp <= 0 || rest.substring(sp + 1).trim().isEmpty()) {
+                chatView.addSystem("Usage : /pm nom_utilisateur message");
+            } else {
+                client.send("PM|" + rest.substring(0, sp) + "|" + rest.substring(sp + 1).trim());
+            }
+        } else {
+            client.send("MSG|" + text);
+        }
         inputField.setText("");
     }
 
@@ -125,6 +157,12 @@ public class ChatFrame extends JFrame {
                 if (p.length == 5 && p[1].equals(room)) {
                     boolean mine = p[2].equals(client.getUsername());
                     chatView.addMessage(p[2], p[3], p[4], mine);
+                }
+            }
+            case "PMSG" -> {
+                if (p.length == 5) {
+                    boolean mine = p[1].equals(client.getUsername());
+                    chatView.addPrivate(mine ? p[2] : p[1], p[3], p[4], mine);
                 }
             }
             case "SYS" -> {
