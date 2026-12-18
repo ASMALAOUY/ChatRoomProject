@@ -9,7 +9,7 @@ import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 
-/** Fenêtre de discussion d'un salon (bulles, liste des utilisateurs en ligne). */
+/** Fenêtre de discussion d'un salon (messages, liste des utilisateurs en ligne). */
 public class ChatFrame extends JFrame {
 
     private final ChatClient client;
@@ -26,14 +26,12 @@ public class ChatFrame extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
         // ----- en-tête -----
-        GradientPanel header = new GradientPanel(Theme.PRIMARY, Theme.ACCENT, true);
-        header.setLayout(new BorderLayout());
-        header.setBorder(BorderFactory.createEmptyBorder(16, 24, 16, 24));
+        JPanel header = Theme.headerPanel();
         JLabel title = new JLabel("# " + room);
-        title.setFont(Theme.font(Font.BOLD, 22));
-        title.setForeground(Color.WHITE);
+        title.setFont(Theme.font(Font.BOLD, 20));
+        title.setForeground(Theme.TEXT);
         subtitle.setFont(Theme.font(Font.PLAIN, 13));
-        subtitle.setForeground(new Color(255, 255, 255, 215));
+        subtitle.setForeground(Theme.MUTED);
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
@@ -46,12 +44,12 @@ public class ChatFrame extends JFrame {
         // ----- messages -----
         JScrollPane chatScroll = new JScrollPane(chatView);
         Theme.styleScroll(chatScroll);
-        chatScroll.getViewport().setBackground(Theme.BG);
+        chatScroll.getViewport().setBackground(Theme.CARD);
         chatScroll.getVerticalScrollBar().setUnitIncrement(24);
 
         // ----- utilisateurs en ligne -----
         JList<String> usersList = new JList<>(usersModel);
-        usersList.setFixedCellHeight(36);
+        usersList.setFixedCellHeight(42);
         usersList.setFocusable(false);
         usersList.setBackground(Theme.CARD);
         usersList.setCellRenderer(new UserRenderer(client.getUsername()));
@@ -66,16 +64,16 @@ public class ChatFrame extends JFrame {
                 PrivateChats.open(u);
             }
         });
-        JLabel usersTitle = new JLabel("EN LIGNE");
-        usersTitle.setFont(Theme.font(Font.BOLD, 11));
-        usersTitle.setForeground(Theme.MUTED);
-        usersTitle.setBorder(BorderFactory.createEmptyBorder(16, 18, 8, 18));
+        JLabel usersTitle = new JLabel("Utilisateurs en ligne");
+        usersTitle.setFont(Theme.font(Font.BOLD, 14));
+        usersTitle.setForeground(Theme.PRIMARY_SOFT);
+        usersTitle.setBorder(BorderFactory.createEmptyBorder(20, 20, 10, 18));
         JScrollPane usersScroll = new JScrollPane(usersList);
         Theme.styleScroll(usersScroll);
         usersScroll.getViewport().setBackground(Theme.CARD);
         JPanel side = new JPanel(new BorderLayout());
         side.setBackground(Theme.CARD);
-        side.setPreferredSize(new Dimension(200, 0));
+        side.setPreferredSize(new Dimension(230, 0));
         side.setBorder(BorderFactory.createMatteBorder(0, 1, 0, 0, Theme.BORDER));
         side.add(usersTitle, BorderLayout.NORTH);
         side.add(usersScroll, BorderLayout.CENTER);
@@ -180,7 +178,7 @@ public class ChatFrame extends JFrame {
         }
     }
 
-    /** Pastille verte + nom de l'utilisateur. */
+    /** Avatar coloré + pastille verte + nom de l'utilisateur. */
     private static class UserRenderer extends JPanel implements ListCellRenderer<String> {
         private final String me;
         private String name = "";
@@ -202,15 +200,19 @@ public class ChatFrame extends JFrame {
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            int h = getHeight();
+            int h = getHeight(), d = 28, cy = (h - d) / 2;
+            Theme.drawAvatar(g2, name, 20, cy, d);
             g2.setColor(Theme.ONLINE);
-            g2.fillOval(18, h / 2 - 4, 9, 9);
+            g2.fillOval(20 + d - 9, cy + d - 9, 10, 10);
+            g2.setColor(Theme.CARD);
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.drawOval(20 + d - 9, cy + d - 9, 10, 10);
             boolean isMe = name.equals(me);
             g2.setFont(Theme.font(isMe ? Font.BOLD : Font.PLAIN, 14));
             g2.setColor(Theme.TEXT);
             FontMetrics fm = g2.getFontMetrics();
             String text = isMe ? name + " (vous)" : name;
-            g2.drawString(text, 36, (h - fm.getHeight()) / 2 + fm.getAscent());
+            g2.drawString(text, 58, (h - fm.getHeight()) / 2 + fm.getAscent());
             g2.dispose();
         }
     }

@@ -1,8 +1,10 @@
 package server;
 
 import dao.MessageDAO;
+import dao.PrivateMessageDAO;
 import dao.UserDAO;
 import model.Message;
+import model.PrivateMessage;
 import model.User;
 
 import java.io.BufferedReader;
@@ -13,21 +15,23 @@ import java.io.PrintWriter;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.Period;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
 /**
  * Un thread par client connecté.
  * Protocole texte (une commande par ligne, champs séparés par '|') :
- *   Client -> Serveur : REGISTER|user|AAAA-MM-JJ|pass  LOGIN|user|pass  ROOMS  ONLINE  CREATE|salon
+ *   Client -> Serveur : REGISTER|user|AAAA-MM-JJ|pass  LOGIN|user|pass  ROOMS  CONTACTS  CREATE|salon
  *                       JOIN|salon  MSG|texte  PM|destinataire|texte  LEAVE  LOGOUT
  *   Serveur -> Client : REGISTER_OK|REGISTER_FAIL|raison  LOGIN_OK|user  LOGIN_FAIL|raison
- *                       ROOMS|a,b,c  ONLINE|a,b,c  JOINED|salon  ROOM_FAIL|raison
- *                       MSG|salon|auteur|HH:mm|texte  PMSG|de|a|HH:mm|texte
+ *                       ROOMS|a,b,c  CONTACTS|nom:1,nom:0  JOINED|salon  ROOM_FAIL|raison
+ *                       MSG|salon|auteur|HH:mm|texte  PMSG|de|a|HH:mm|texte  PMSTATUS|nom|offline
  *                       SYS|salon|texte  USERS|salon|a,b  ERROR|raison
  */
 public class ClientHandler implements Runnable {
@@ -43,6 +47,7 @@ public class ClientHandler implements Runnable {
     private final RoomManager roomManager;
     private final UserDAO userDAO = new UserDAO();
     private final MessageDAO messageDAO = new MessageDAO();
+    private final PrivateMessageDAO pmDAO = new PrivateMessageDAO();
 
     private BufferedReader in;
     private PrintWriter out;
@@ -99,7 +104,7 @@ public class ClientHandler implements Runnable {
     private void handleAuthenticated(String cmd, String arg) {
         switch (cmd) {
             case "ROOMS" -> send(roomManager.roomsMessage());
-            case "ONLINE" -> send(clientManager.onlineMessage());
+            case "CONTACTS" -> send(clientManager.contactsMessage());
             case "CREATE" -> createRoom(arg.trim());
             case "JOIN" -> joinRoom(arg.trim());
             case "MSG" -> chat(arg);
@@ -138,6 +143,7 @@ public class ClientHandler implements Runnable {
             send("REGISTER_FAIL|Ce nom d'utilisateur existe déjà");
         } else if (userDAO.register(user, pass, birth)) {
             send("REGISTER_OK|" + user);
+            clientManager.broadcastAll(clientManager.contactsMessage());   // le nouveau compte apparaît dans les listes
         } else {
             send("REGISTER_FAIL|Erreur serveur");
         }
@@ -156,7 +162,8 @@ public class ClientHandler implements Runnable {
             username = u.getUsername();
             System.out.println("[+] " + username + " connecté (" + clientManager.count() + " en ligne)");
             send("LOGIN_OK|" + username);
-            clientManager.broadcastAll(clientManager.onlineMessage());
+            deliverPendingMessages();
+            clientManager.broadcastAll(clientManager.contactsMessage());
         }
     }
 
@@ -207,7 +214,7 @@ public class ClientHandler implements Runnable {
         roomManager.broadcast(room, "MSG|" + room + "|" + username + "|" + LocalTime.now().format(TIME) + "|" + text);
     }
 
-    /** Message privé : PM|destinataire|texte  ->  PMSG|expediteur|destinataire|HH:mm|texte (aux deux). */
+    /** Message privé : PM|destinataire|texte. Le destinataire peut être hors ligne (message gardé en base). */
     private void privateMessage(String arg) {
         String[] c = arg.split("\\|", 2);
         if (c.length < 2 || c[0].isBlank() || c[1].isBlank()) {
@@ -219,16 +226,45 @@ public class ClientHandler implements Runnable {
         if (text.length() > 500) text = text.substring(0, 500);
 
         ClientHandler target = clientManager.find(targetName);
-        if (target == this) {
-            send("ERROR|Vous ne pouvez pas vous écrire à vous-même");
-        } else if (target == null) {
-            send("ERROR|" + targetName + " n'est pas connecté");
-        } else {
-            String line = "PMSG|" + username + "|" + target.getUsername() + "|"
-                        + LocalTime.now().format(TIME) + "|" + text;
-            target.send(line);
-            send(line);
+        String receiver = target != null ? target.getUsername() : userDAO.findUsername(targetName);
+        if (receiver == null) {
+            send("ERROR|Utilisateur introuvable : " + targetName);
+            return;
         }
+        if (receiver.equalsIgnoreCase(username)) {
+            send("ERROR|Vous ne pouvez pas vous écrire à vous-même");
+            return;
+        }
+
+        boolean online = target != null;
+        boolean saved = pmDAO.save(username, receiver, text, online);
+        if (!online && !saved) {
+            send("ERROR|Message non envoyé (erreur serveur)");
+            return;
+        }
+
+        String line = "PMSG|" + username + "|" + receiver + "|" + LocalTime.now().format(TIME) + "|" + text;
+        if (online) target.send(line);
+        send(line);                                           // copie pour l'expéditeur
+        if (!online) send("PMSTATUS|" + receiver + "|offline");
+    }
+
+    /** Envoie à l'utilisateur qui vient de se connecter les messages privés reçus pendant son absence. */
+    private void deliverPendingMessages() {
+        List<PrivateMessage> pending = pmDAO.fetchUndelivered(username);
+        if (pending.isEmpty()) return;
+        List<Integer> ids = new ArrayList<>();
+        for (PrivateMessage m : pending) {
+            send("PMSG|" + m.getSender() + "|" + username + "|" + formatTime(m.getSentAt()) + "|" + m.getContent());
+            ids.add(m.getId());
+        }
+        pmDAO.markDelivered(ids);
+    }
+
+    private static String formatTime(LocalDateTime t) {
+        return t.toLocalDate().equals(LocalDate.now())
+                ? t.format(TIME)
+                : t.format(DateTimeFormatter.ofPattern("dd/MM HH:mm"));
     }
 
     // ---------- Fermeture ----------
@@ -240,7 +276,7 @@ public class ClientHandler implements Runnable {
         if (username != null) {
             leaveRoom();
             clientManager.remove(username, this);
-            clientManager.broadcastAll(clientManager.onlineMessage());
+            clientManager.broadcastAll(clientManager.contactsMessage());
             System.out.println("[-] " + username + " déconnecté (" + clientManager.count() + " en ligne)");
         }
         closeSocket();

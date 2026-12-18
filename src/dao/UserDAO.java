@@ -11,7 +11,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 
 public class UserDAO {
 
@@ -27,6 +29,35 @@ public class UserDAO {
             e.printStackTrace();
             return false;
         }
+    }
+
+    /** Retourne le nom exact enregistré en base (ou null si le compte n'existe pas). */
+    public String findUsername(String name) {
+        String sql = "SELECT username FROM users WHERE username = ?";
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) return rs.getString("username");
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
+    /** Tous les comptes, triés par nom. */
+    public List<String> findAllUsernames() {
+        List<String> list = new ArrayList<>();
+        String sql = "SELECT username FROM users ORDER BY username";
+        try (Connection c = DatabaseConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) list.add(rs.getString("username"));
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
     }
 
     public boolean register(String username, String password, LocalDate birthDate) {

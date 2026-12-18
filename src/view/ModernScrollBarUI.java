@@ -4,13 +4,13 @@ import javax.swing.*;
 import javax.swing.plaf.basic.BasicScrollBarUI;
 import java.awt.*;
 
-/** Barre de défilement fine, sans flèches, adaptée au thème sombre. */
+/** Barre de défilement fine, sans flèches, discrète pour le thème clair. */
 public class ModernScrollBarUI extends BasicScrollBarUI {
 
     @Override
     protected void configureScrollBarColors() {
-        thumbColor = new Color(0x3A3A44);
-        trackColor = Theme.BG;
+        thumbColor = new Color(0xCBD1DA);
+        trackColor = Theme.CARD;
     }
 
     private JButton zeroButton() {
@@ -27,7 +27,9 @@ public class ModernScrollBarUI extends BasicScrollBarUI {
 
     @Override
     protected void paintTrack(Graphics g, JComponent c, Rectangle r) {
-        g.setColor(Theme.BG);
+        Container p = c.getParent();
+        Color bg = p instanceof JScrollPane sp ? sp.getViewport().getBackground() : Theme.CARD;
+        g.setColor(bg);
         g.fillRect(r.x, r.y, r.width, r.height);
     }
 
@@ -36,7 +38,7 @@ public class ModernScrollBarUI extends BasicScrollBarUI {
         if (r.isEmpty() || !scrollbar.isEnabled()) return;
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        g2.setColor(isThumbRollover() || isDragging ? Theme.PRIMARY : thumbColor);
+        g2.setColor(isThumbRollover() || isDragging ? new Color(0xA7AFBB) : thumbColor);
         g2.fillRoundRect(r.x + 2, r.y + 2, r.width - 4, r.height - 4, 8, 8);
         g2.dispose();
     }

@@ -27,7 +27,7 @@ public final class PrivateChats {
         if (current != null) current.closeAll();
         PrivateChats pc = new PrivateChats(client);
         current = pc;
-        client.setPmListener(pc::onPmsg);
+        client.setPmListener(pc::onPmLine);
         client.setCloseHook(pc::closeAll);
     }
 
@@ -52,6 +52,20 @@ public final class PrivateChats {
             frames.put(k, f);
         }
         return f;
+    }
+
+    /** Reçoit PMSG|... ou PMSTATUS|nom|offline (dans le thread Swing). */
+    private void onPmLine(String line) {
+        if (line.startsWith("PMSTATUS|")) {
+            String[] p = line.split("\\|", 3);
+            if (p.length == 3 && p[2].equals("offline")) {
+                PrivateChatFrame f = frameFor(p[1]);
+                f.addSystem(p[1] + " est hors ligne : il recevra le message à sa prochaine connexion.");
+                if (!f.isVisible()) f.setVisible(true);
+            }
+            return;
+        }
+        onPmsg(line);
     }
 
     /** Appelé quand le serveur envoie PMSG|de|a|HH:mm|texte (dans le thread Swing). */

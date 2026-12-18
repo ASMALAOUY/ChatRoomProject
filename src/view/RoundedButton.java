@@ -19,8 +19,8 @@ public class RoundedButton extends JButton {
         setOpaque(false);
         setRolloverEnabled(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        setFont(Theme.font(Font.BOLD, 14));
-        setBorder(BorderFactory.createEmptyBorder(11, 22, 11, 22));
+        setFont(Theme.font(Font.BOLD, 13));
+        setBorder(BorderFactory.createEmptyBorder(10, 20, 10, 20));
     }
 
     @Override
@@ -32,8 +32,8 @@ public class RoundedButton extends JButton {
         boolean hover = getModel().isRollover() || getModel().isPressed();
         Color bg, fg, border = null;
         if (!isEnabled()) {
-            bg = new Color(0x2A2A32);
-            fg = new Color(0x6B6B76);
+            bg = new Color(0xEEF1F5);
+            fg = new Color(0xA3ABB8);
         } else if (style == Style.PRIMARY) {
             bg = hover ? Theme.PRIMARY_DARK : Theme.PRIMARY;
             fg = Color.WHITE;
@@ -44,18 +44,18 @@ public class RoundedButton extends JButton {
             bg = hover ? Theme.PRIMARY_LIGHT : Theme.CARD;
             fg = Theme.PRIMARY_SOFT;
             border = Theme.PRIMARY;
-        } else { // GHOST : pour les fonds colorés
-            bg = new Color(255, 255, 255, hover ? 80 : 40);
-            fg = Color.WHITE;
-            border = new Color(255, 255, 255, 120);
+        } else { // GHOST : bouton discret à contour gris
+            bg = hover ? Theme.SURFACE : Theme.CARD;
+            fg = Theme.TEXT;
+            border = Theme.BORDER;
         }
 
         g2.setColor(bg);
-        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+        g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
         if (border != null) {
             g2.setColor(border);
-            g2.setStroke(new BasicStroke(1.5f));
-            g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 12, 12);
+            g2.setStroke(new BasicStroke(1f));
+            g2.drawRoundRect(1, 1, getWidth() - 3, getHeight() - 3, 10, 10);
         }
 
         g2.setFont(getFont());

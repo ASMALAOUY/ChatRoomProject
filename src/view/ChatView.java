@@ -8,7 +8,7 @@ import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Zone de discussion avec bulles (messages reçus à gauche, vos messages à droite). */
+/** Zone de discussion : avatar, nom, heure et texte (style messagerie d'équipe). */
 public class ChatView extends JComponent implements Scrollable {
 
     private enum Kind { MINE, OTHER, SYSTEM }
@@ -16,22 +16,22 @@ public class ChatView extends JComponent implements Scrollable {
     private static class Entry {
         Kind kind;
         boolean priv;          // message privé
-        String header;         // ligne du haut de la bulle (auteur ou "Privé · ..."), peut être null
+        String header;         // ligne du haut (auteur ou "Privé · ..."), peut être null
         String sender, time, text;
         List<String> lines = new ArrayList<>();
         int y, bubbleW, bubbleH;
     }
 
-    private static final int MARGIN = 18, GAP = 10, PAD_X = 14, PAD_Y = 9, MAX_ENTRIES = 500;
+    private static final int MARGIN = 24, GAP = 12, PAD_Y = 6, AVATAR = 36, TEXT_GAP = 12, MAX_ENTRIES = 500;
 
-    // Couleurs des messages privés (ambre sur fond sombre)
-    private static final Color PRIV_BG     = new Color(0x3A2A0B);
-    private static final Color PRIV_BORDER = new Color(0xF59E0B);
-    private static final Color PRIV_HEADER = new Color(0xFBBF24);
+    // Couleurs des messages privés (fond ambre très clair)
+    private static final Color PRIV_BG     = new Color(0xFFF7E6);
+    private static final Color PRIV_BORDER = new Color(0xF5D28A);
+    private static final Color PRIV_HEADER = new Color(0xB7791F);
 
     private final Font bodyFont  = Theme.font(Font.PLAIN, 14);
     private final Font smallFont = Theme.font(Font.PLAIN, 11);
-    private final Font nameFont  = Theme.font(Font.BOLD, 12);
+    private final Font nameFont  = Theme.font(Font.BOLD, 13);
 
     private final List<Entry> entries = new ArrayList<>();
     private int layoutWidth = -1;
@@ -118,7 +118,7 @@ public class ChatView extends JComponent implements Scrollable {
         FontMetrics body = getFontMetrics(bodyFont);
         FontMetrics small = getFontMetrics(smallFont);
         FontMetrics name = getFontMetrics(nameFont);
-        int maxBubble = Math.max(200, (int) (width * 0.68));
+        int textW = Math.max(120, width - 2 * MARGIN - AVATAR - TEXT_GAP);
         int y = MARGIN;
 
         for (Entry e : entries) {
@@ -129,14 +129,10 @@ public class ChatView extends JComponent implements Scrollable {
                 e.bubbleW = w + 28;
                 e.bubbleH = e.lines.size() * small.getHeight() + 10;
             } else {
-                e.lines = wrap(e.text, body, maxBubble - 2 * PAD_X);
-                int textW = 0;
-                for (String l : e.lines) textW = Math.max(textW, body.stringWidth(l));
-                if (e.header != null) textW = Math.max(textW, name.stringWidth(e.header));
-                textW = Math.max(textW, small.stringWidth(e.time));
-                e.bubbleW = textW + 2 * PAD_X;
-                e.bubbleH = 2 * PAD_Y + (e.header != null ? name.getHeight() + 2 : 0)
-                          + e.lines.size() * body.getHeight() + 2 + small.getHeight();
+                e.lines = wrap(e.text, body, textW);
+                e.bubbleW = width - 2 * MARGIN;
+                int content = name.getHeight() + 3 + e.lines.size() * body.getHeight();
+                e.bubbleH = Math.max(AVATAR, content) + 2 * PAD_Y;
             }
             e.y = y;
             y += e.bubbleH + GAP;
@@ -177,7 +173,7 @@ public class ChatView extends JComponent implements Scrollable {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g2.setColor(Theme.BG);
+        g2.setColor(Theme.CARD);
         g2.fillRect(0, 0, getWidth(), getHeight());
 
         if (getWidth() != layoutWidth) layoutAll(getWidth());
@@ -205,40 +201,33 @@ public class ChatView extends JComponent implements Scrollable {
             }
 
             boolean mine = e.kind == Kind.MINE;
-            int x = mine ? getWidth() - MARGIN - e.bubbleW : MARGIN;
-            RoundRectangle2D.Float shape = new RoundRectangle2D.Float(x, e.y, e.bubbleW, e.bubbleH, 18, 18);
-            boolean plainMine = mine && !e.priv;
-            if (e.priv) {
+            if (e.priv) {   // fond ambré pour les messages privés
                 g2.setColor(PRIV_BG);
-                g2.fill(shape);
+                g2.fill(new RoundRectangle2D.Float(MARGIN - 12, e.y - 2, e.bubbleW + 24, e.bubbleH + 4, 14, 14));
                 g2.setColor(PRIV_BORDER);
-                g2.draw(new RoundRectangle2D.Float(x, e.y, e.bubbleW - 1, e.bubbleH - 1, 18, 18));
-            } else if (mine) {
-                g2.setColor(Theme.PRIMARY);
-                g2.fill(shape);
-            } else {
-                g2.setColor(Theme.SURFACE);
-                g2.fill(shape);
-                g2.setColor(Theme.BORDER);
-                g2.draw(new RoundRectangle2D.Float(x, e.y, e.bubbleW - 1, e.bubbleH - 1, 18, 18));
+                g2.draw(new RoundRectangle2D.Float(MARGIN - 12, e.y - 2, e.bubbleW + 23, e.bubbleH + 3, 14, 14));
             }
 
+            Theme.drawAvatar(g2, e.sender, MARGIN, e.y + PAD_Y, AVATAR);
+
+            int tx = MARGIN + AVATAR + TEXT_GAP;
             int ty = e.y + PAD_Y;
-            if (e.header != null) {
-                g2.setFont(nameFont);
-                g2.setColor(e.priv ? PRIV_HEADER : Theme.PRIMARY_SOFT);
-                g2.drawString(e.header, x + PAD_X, ty + name.getAscent());
-                ty += name.getHeight() + 2;
-            }
+            String who = e.priv ? e.header : (mine ? "Moi" : e.sender);
+            g2.setFont(nameFont);
+            g2.setColor(e.priv ? PRIV_HEADER : Theme.TEXT);
+            g2.drawString(who, tx, ty + name.getAscent());
+
+            g2.setFont(smallFont);
+            g2.setColor(Theme.MUTED);
+            g2.drawString(e.time, getWidth() - MARGIN - small.stringWidth(e.time), ty + name.getAscent());
+            ty += name.getHeight() + 3;
+
             g2.setFont(bodyFont);
-            g2.setColor(plainMine ? Color.WHITE : Theme.TEXT);
+            g2.setColor(Theme.TEXT);
             for (String l : e.lines) {
-                g2.drawString(l, x + PAD_X, ty + body.getAscent());
+                g2.drawString(l, tx, ty + body.getAscent());
                 ty += body.getHeight();
             }
-            g2.setFont(smallFont);
-            g2.setColor(plainMine ? new Color(255, 255, 255, 190) : Theme.MUTED);
-            g2.drawString(e.time, x + e.bubbleW - PAD_X - small.stringWidth(e.time), ty + 2 + small.getAscent());
         }
         g2.dispose();
     }

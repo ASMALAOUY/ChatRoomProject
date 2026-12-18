@@ -24,15 +24,13 @@ public class PrivateChatFrame extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
 
         // ----- en-tête -----
-        GradientPanel header = new GradientPanel(Theme.PRIMARY, Theme.ACCENT, true);
-        header.setLayout(new BorderLayout());
-        header.setBorder(BorderFactory.createEmptyBorder(16, 22, 16, 22));
+        JPanel header = Theme.headerPanel();
         JLabel title = new JLabel(other);
-        title.setFont(Theme.font(Font.BOLD, 22));
-        title.setForeground(Color.WHITE);
+        title.setFont(Theme.font(Font.BOLD, 20));
+        title.setForeground(Theme.TEXT);
         JLabel sub = new JLabel("Conversation privée");
         sub.setFont(Theme.font(Font.PLAIN, 13));
-        sub.setForeground(new Color(255, 255, 255, 215));
+        sub.setForeground(Theme.MUTED);
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
@@ -43,9 +41,9 @@ public class PrivateChatFrame extends JFrame {
         // ----- messages -----
         JScrollPane scroll = new JScrollPane(chatView);
         Theme.styleScroll(scroll);
-        scroll.getViewport().setBackground(Theme.BG);
+        scroll.getViewport().setBackground(Theme.CARD);
         scroll.getVerticalScrollBar().setUnitIncrement(24);
-        chatView.addSystem("Conversation privée avec " + other + " (non enregistrée)");
+        chatView.addSystem("Conversation privée avec " + other);
 
         // ----- saisie -----
         RoundedButton sendBtn = new RoundedButton("Envoyer", RoundedButton.Style.PRIMARY);
@@ -80,6 +78,10 @@ public class PrivateChatFrame extends JFrame {
 
     void addMessage(String sender, String time, String text, boolean mine) {
         chatView.addMessage(sender, time, text, mine);
+    }
+
+    void addSystem(String text) {
+        chatView.addSystem(text);
     }
 
     private void send() {

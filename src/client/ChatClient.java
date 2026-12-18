@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 /**
  * Les fenêtres envoient des commandes avec send() et reçoivent les réponses
  * du serveur via setListener(), toujours dans le thread Swing (EDT).
- * Les messages privés (PMSG) sont envoyés à part, via setPmListener().
+ * Les messages privés (PMSG, PMSTATUS) sont envoyés à part, via setPmListener().
  */
 public class ChatClient {
     private final ClientConnection connection;
@@ -30,7 +30,7 @@ public class ChatClient {
 
     private void dispatch(String line) {
         SwingUtilities.invokeLater(() -> {
-            if (line.startsWith("PMSG|")) {
+            if (line.startsWith("PMSG|") || line.startsWith("PMSTATUS|")) {
                 Consumer<String> pm = pmListener;
                 if (pm != null) pm.accept(line);
                 return;
