@@ -63,9 +63,7 @@ public class ChatFrame extends JFrame {
                 if (idx < 0) return;
                 String u = usersModel.get(idx);
                 if (u.equals(client.getUsername())) return;
-                inputField.setText("/pm " + u + " ");
-                inputField.requestFocusInWindow();
-                inputField.setCaretPosition(inputField.getText().length());
+                PrivateChats.open(u);
             }
         });
         JLabel usersTitle = new JLabel("EN LIGNE");
@@ -157,12 +155,6 @@ public class ChatFrame extends JFrame {
                 if (p.length == 5 && p[1].equals(room)) {
                     boolean mine = p[2].equals(client.getUsername());
                     chatView.addMessage(p[2], p[3], p[4], mine);
-                }
-            }
-            case "PMSG" -> {
-                if (p.length == 5) {
-                    boolean mine = p[1].equals(client.getUsername());
-                    chatView.addPrivate(mine ? p[2] : p[1], p[3], p[4], mine);
                 }
             }
             case "SYS" -> {

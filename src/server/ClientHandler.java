@@ -23,10 +23,10 @@ import java.util.regex.Pattern;
 /**
  * Un thread par client connecté.
  * Protocole texte (une commande par ligne, champs séparés par '|') :
- *   Client -> Serveur : REGISTER|user|AAAA-MM-JJ|pass  LOGIN|user|pass  ROOMS  CREATE|salon
+ *   Client -> Serveur : REGISTER|user|AAAA-MM-JJ|pass  LOGIN|user|pass  ROOMS  ONLINE  CREATE|salon
  *                       JOIN|salon  MSG|texte  PM|destinataire|texte  LEAVE  LOGOUT
  *   Serveur -> Client : REGISTER_OK|REGISTER_FAIL|raison  LOGIN_OK|user  LOGIN_FAIL|raison
- *                       ROOMS|a,b,c  JOINED|salon  ROOM_FAIL|raison
+ *                       ROOMS|a,b,c  ONLINE|a,b,c  JOINED|salon  ROOM_FAIL|raison
  *                       MSG|salon|auteur|HH:mm|texte  PMSG|de|a|HH:mm|texte
  *                       SYS|salon|texte  USERS|salon|a,b  ERROR|raison
  */
@@ -99,6 +99,7 @@ public class ClientHandler implements Runnable {
     private void handleAuthenticated(String cmd, String arg) {
         switch (cmd) {
             case "ROOMS" -> send(roomManager.roomsMessage());
+            case "ONLINE" -> send(clientManager.onlineMessage());
             case "CREATE" -> createRoom(arg.trim());
             case "JOIN" -> joinRoom(arg.trim());
             case "MSG" -> chat(arg);
@@ -155,6 +156,7 @@ public class ClientHandler implements Runnable {
             username = u.getUsername();
             System.out.println("[+] " + username + " connecté (" + clientManager.count() + " en ligne)");
             send("LOGIN_OK|" + username);
+            clientManager.broadcastAll(clientManager.onlineMessage());
         }
     }
 
@@ -207,7 +209,6 @@ public class ClientHandler implements Runnable {
 
     /** Message privé : PM|destinataire|texte  ->  PMSG|expediteur|destinataire|HH:mm|texte (aux deux). */
     private void privateMessage(String arg) {
-        if (currentRoom == null) { send("ERROR|Rejoignez d'abord un salon"); return; }
         String[] c = arg.split("\\|", 2);
         if (c.length < 2 || c[0].isBlank() || c[1].isBlank()) {
             send("ERROR|Usage : /pm nom_utilisateur message");
@@ -220,8 +221,8 @@ public class ClientHandler implements Runnable {
         ClientHandler target = clientManager.find(targetName);
         if (target == this) {
             send("ERROR|Vous ne pouvez pas vous écrire à vous-même");
-        } else if (target == null || target.getCurrentRoom() == null) {
-            send("ERROR|" + targetName + " n'est pas disponible (hors ligne ou dans aucun salon)");
+        } else if (target == null) {
+            send("ERROR|" + targetName + " n'est pas connecté");
         } else {
             String line = "PMSG|" + username + "|" + target.getUsername() + "|"
                         + LocalTime.now().format(TIME) + "|" + text;
@@ -239,6 +240,7 @@ public class ClientHandler implements Runnable {
         if (username != null) {
             leaveRoom();
             clientManager.remove(username, this);
+            clientManager.broadcastAll(clientManager.onlineMessage());
             System.out.println("[-] " + username + " déconnecté (" + clientManager.count() + " en ligne)");
         }
         closeSocket();
